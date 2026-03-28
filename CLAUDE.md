@@ -1,4 +1,4 @@
-# CLAUDE.md — Deccan Experts Photography Portfolio
+# CLAUDE.md — Studio S2 Photography & Videography Portfolio
 
 ## Project Rules & Conventions for Claude Code
 
@@ -9,8 +9,10 @@
 
 ## Project Identity
 
-- **Product:** Deccan Experts — Photography & Videography Portfolio + Booking Platform
-- **Type:** Full-stack Next.js SaaS (public portfolio + admin CMS)
+- **Product:** Studio S2 — Photography & Videography Portfolio + Booking Platform
+- **Studio:** Studio S2, Tiruchengode, Salem District, Tamil Nadu
+- **Website:** www.studios2.in
+- **Type:** Full-stack Next.js SaaS (public portfolio + admin CMS + client gallery delivery)
 - **Owner:** SmartWorkz Technologies India Pvt. Ltd.
 - **Stack:** Next.js 14 (App Router) · TypeScript · Prisma · PostgreSQL · Tailwind CSS · AWS S3 · NextAuth.js
 
@@ -21,7 +23,23 @@
 ```
 /app
   /(public)/          — All public-facing pages (no auth required)
+    /                 — Home (hero, stats, services, testimonials, CTA)
+    /about            — Studio story, team, equipment showcase
+    /services         — Service cards with pricing
+    /studio           — Facility tour, amenities, walkthrough images
+    /portfolio        — Masonry gallery grid with category filters
+    /portfolio/[slug] — Lightbox viewer, SEO metadata, "Book Similar Session" CTA
+    /packages         — Pricing table with inclusions
+    /book             — Multi-step appointment booking form
+    /client-gallery/[token] — Password-protected client photo delivery
+    /contact          — Form + WhatsApp + Google Map + address
   /(admin)/           — All admin pages (auth-protected via middleware)
+    /admin            — Dashboard (stats, recent bookings, quick actions)
+    /admin/galleries  — Gallery CRUD
+    /admin/galleries/[id]/images — Drag & drop upload
+    /admin/bookings   — Booking management
+    /admin/client-galleries — Client delivery link management
+    /admin/settings   — Site info, social links, email config
 /components
   /ui/                — Reusable base UI components (Button, Card, Modal, Badge)
   /public/            — Public page-specific components
@@ -32,10 +50,13 @@
   email.ts            — Email send helpers (Resend)
   seo.ts              — SEO metadata builders
   utils.ts            — General utilities (slugify, formatDate, etc.)
+  validations/        — Zod schemas (albumSchema, bookingSchema, etc.)
 /hooks/               — Custom React hooks (useBooking, useGallery, etc.)
 /types/               — Shared TypeScript types and interfaces
+/emails/              — React Email templates (BookingConfirmation, etc.)
 /prisma
   schema.prisma       — Single source of truth for DB schema
+  seed.ts             — Default admin settings seed
 /public
   /fonts/             — Self-hosted fonts only
   /icons/             — SVG icons
@@ -164,16 +185,21 @@ className="py-20 px-4 md:px-8 lg:px-16"
 ```
 /app/api/
   /admin/
-    /albums/route.ts          GET (list), POST (create)
-    /albums/[id]/route.ts     GET, PUT, DELETE
+    /albums/route.ts              GET (list), POST (create)
+    /albums/[id]/route.ts         GET, PUT, DELETE
     /albums/[id]/upload/route.ts  POST (multipart upload)
     /albums/[id]/images/route.ts  GET (list images)
-    /images/[id]/route.ts     PUT (update meta), DELETE
-    /bookings/route.ts        GET (list)
-    /bookings/[id]/route.ts   PUT (update status)
-  /bookings/route.ts          POST (public booking submit)
-  /portfolio/route.ts         GET (public album list)
-  /portfolio/[slug]/route.ts  GET (public album + images)
+    /images/[id]/route.ts         PUT (update meta), DELETE
+    /bookings/route.ts            GET (list)
+    /bookings/[id]/route.ts       PUT (update status)
+    /client-galleries/route.ts    GET (list), POST (create delivery link)
+    /client-galleries/[id]/route.ts  PUT, DELETE
+    /blocked-dates/route.ts       GET, POST, DELETE
+    /settings/route.ts            GET, PUT
+  /bookings/route.ts              POST (public booking submit)
+  /portfolio/route.ts             GET (public album list)
+  /portfolio/[slug]/route.ts      GET (public album + images)
+  /client-gallery/[token]/route.ts  POST (verify PIN + get images)
 ```
 
 ### Response Format
@@ -211,7 +237,7 @@ When an image is uploaded via admin:
 4. Generate WebP thumbnail with Sharp: max 800px wide, quality 85
 5. Upload thumbnail to S3: `thumbs/{albumId}/{filename}.webp`
 6. Save both URLs to `Image` table in DB
-7. Auto-populate `altText` from: album name + sequential index (e.g., "Deccan Experts Wedding Photography 1")
+7. Auto-populate `altText` from: album name + sequential index (e.g., "Studio S2 Wedding Photography 1")
 8. Return full image record to client
 
 ```typescript
@@ -233,8 +259,8 @@ Every public album page must have:
 export async function generateMetadata({ params }): Promise<Metadata> {
   const album = await getAlbumBySlug(params.slug)
   return {
-    title: album.seoTitle || `${album.name} | Deccan Experts`,
-    description: album.seoDesc || `View ${album.name} photography by Deccan Experts`,
+    title: album.seoTitle || `${album.name} | Studio S2`,
+    description: album.seoDesc || `View ${album.name} photography by Studio S2`,
     keywords: album.seoKeywords,
     openGraph: {
       title: album.seoTitle,
@@ -266,7 +292,7 @@ export async function generateMetadata({ params }): Promise<Metadata> {
   - `BookingNotification.tsx` — sent to admin on new booking
   - `BookingStatusUpdate.tsx` — sent to client on status change
 - Always include plain text fallback
-- From address: `bookings@deccanexperts.com` (configure in Resend)
+- From address: `bookings@studios2.in` (configure in Resend)
 
 ---
 
@@ -294,12 +320,12 @@ NEXTAUTH_SECRET=
 NEXTAUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-ADMIN_EMAILS=admin@deccanexperts.com
+ADMIN_EMAILS=support@studios2.in
 
 # AWS S3 / Cloudflare R2
 AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
-AWS_BUCKET_NAME=deccan-experts
+AWS_BUCKET_NAME=studio-s2
 AWS_REGION=ap-south-1
 AWS_ENDPOINT_URL=          # Only for R2
 
@@ -308,7 +334,7 @@ RESEND_API_KEY=
 
 # Public
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
-NEXT_PUBLIC_SITE_NAME=Deccan Experts
+NEXT_PUBLIC_SITE_NAME=Studio S2
 NEXT_PUBLIC_WHATSAPP_NUMBER=91XXXXXXXXXX
 ```
 
